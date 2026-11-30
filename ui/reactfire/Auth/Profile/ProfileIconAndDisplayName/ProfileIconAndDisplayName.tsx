@@ -2,7 +2,7 @@ import React from 'react';
 import { useUser } from 'reactfire';
 import { User, updateProfile } from 'firebase/auth';
 import ProfileIcon from '../Icon/ProfileIcon';
-import { useCallback, useState, type ReactElement } from 'react';
+import { useMemo, useState, type ReactElement } from 'react';
 import { debounce } from '../../../../../utils/debounce';
 import { useNotification } from '../../../../../hooks/useNotification';
 import { useDispatch } from 'react-redux';
@@ -14,20 +14,20 @@ interface Props {}
 function ProfileIconAndDisplayName({}: Props): ReactElement {
   const { data: user }: { data: User } = useUser();
   const [displayName, setDisplayName] = useState<string>(user.displayName);
-  const notify = useNotification();
+  const { promise: notifyPromise } = useNotification();
   const dispatch = useDispatch();
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const persistDisplayName = useCallback(
-    debounce(async (displayName) => {
-      await notify.promise(updateProfile(user, { displayName }), {
-        loading: 'Updating display name',
-        success: 'Display name updated',
-        error: 'Display name was not updated',
-      });
-      await dispatch(profileUpdated({ displayName }));
-    }, 500),
-    [user, debounce],
+  const persistDisplayName = useMemo(
+    () =>
+      debounce(async (displayName) => {
+        await notifyPromise(updateProfile(user, { displayName }), {
+          loading: 'Updating display name',
+          success: 'Display name updated',
+          error: 'Display name was not updated',
+        });
+        await dispatch(profileUpdated({ displayName }));
+      }, 500),
+    [user, notifyPromise, dispatch],
   );
 
   const updateDisplayName = (event) => {
